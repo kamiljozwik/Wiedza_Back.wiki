@@ -182,5 +182,8 @@ Wykonujemy to w Passport Callback Function znajdującym się w ustawieniach Pass
 ```
 
 
+
+
+
 ## Links
 * http://mlab.com - MongoDB online
