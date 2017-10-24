@@ -63,3 +63,47 @@ Używamy Google+ API, żeby w ten sposób autentykować użytkowników. Ppotrzeb
 ```
 **Securing Keys**
 
+Ponieważ nie chcemy umieszczać w kodzie, który idzie np. do GitHuba naszych kluczy, haseł, itp, lepiej je podawać je w inny sposób. Możemy te loginy, hasła umieścić w innym pliku i nie commitować go do GitHub a w pliku który potrzebuje tych danych, importujemy go.
+``` javascript 
+// add this file to .gitignore
+module.exports = {
+  google: {
+      clientID: 'enter your client id here',
+      clientSecret: 'enter your client secret here'
+  }
+};
+```
+## Redirect URI and authentication 
+`Authorized redirect URIs` w Google+ API to path w naszej aplikacji, do której zostanie przeniesiony użytkownik, gdy się zaloguje, np. `http://localhost:3000/auth/google/redirect`. Tą wartość wpisujemy na stronie Google+ API. Ten adres musimy też wpisać w `options for the google strategy` - czyli tam gdzie podaliśmy klucze API jako callbackURL:
+``` javascript 
+{
+ // options for google strategy
+  clientID: keys.google.clientID,
+  clientSecret: keys.google.clientSecret,
+  callbackURL: '/auth/google/redirect'
+    }
+```
+Teraz możemy dodać "prawdziwą" autentykację dla naszego flow. W pliku, w którym mamy Auth Routes, w ten sposób wywołujemy passport:
+``` javascript
+const router = require('express').Router();
+const passport = require('passport');
+
+// auth with google+
+router.get('/google', passport.authenticate('google', {
+    scope: ['profile']    // tutaj mówimy, do jakich informacji użytkownika z Google chcemy mieć dostęp
+}));
+
+// callback route for google to redirect to
+router.get('/google/redirect', (req, res) => {
+    res.send('you reached the redirect URI');
+});
+
+module.exports = router;
+```
+Aby nam to zadziałało musimy w głównym programie zaimportować zarówno plik z Auth Routes (wspomniane o tym wcześniej) oraz plik z konfiguracją Passport. Tak będzie wyglądał początek naszego głównego pliku app.js:
+``` javascript
+const express = require('express');
+const authRoutes = require('./routes/auth-routes');
+const passportSetup = require('./config/passport-setup');
+```
+Gdy teraz przejdziemy pod localhost:3000/google, zostaniemy przekierowani do strony logowania google. Gdy się tam zalogujemy, zostaniemy automatycznie przekierowani pod callbackURI (podawany na stronie Google+ API oraz  opcjach dla google strategy), więc musimy ten path mieć stworzony - dwa bloczki kodu wyżej jest ten path zadeklarowany.
