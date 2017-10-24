@@ -106,4 +106,33 @@ const express = require('express');
 const authRoutes = require('./routes/auth-routes');
 const passportSetup = require('./config/passport-setup');
 ```
-Gdy teraz przejdziemy pod localhost:3000/google, zostaniemy przekierowani do strony logowania google. Gdy się tam zalogujemy, zostaniemy automatycznie przekierowani pod callbackURI (podawany na stronie Google+ API oraz  opcjach dla google strategy), więc musimy ten path mieć stworzony - dwa bloczki kodu wyżej jest ten path zadeklarowany.
+Gdy teraz przejdziemy pod localhost:3000/google, zostaniemy przekierowani do strony logowania google. Gdy się tam zalogujemy, zostaniemy automatycznie przekierowani pod callbackURI (podawany na stronie Google+ API oraz  opcjach dla google strategy: '/google/redirect'), więc musimy ten path mieć stworzony - dwa bloczki kodu wyżej jest ten path zadeklarowany.
+
+Po autoryzacji nie otrzymujemy od razu informacji o użytkowniku (o jego profilu google), tylko kod, dzięki któremu mamy dostęp do tych informacji. Kod ten pojawia się w pasku adresu, zaraz za adresem URI przekierowania. Passport potrafi użyć tego kodu, żeby pobrać wymagane informacje. Dodajemy ten middleware w path dla `/google/redirect`: 
+```javascript
+// callback route for google to redirect to
+// hand control to passport to use code to grab profile info
+router.get('/google/redirect', passport.authenticate('google'), (req, res) => {
+    res.send('you reached the redirect URI');
+});
+```
+Dzięki temu Passport wymieni kod na informacje na temat profilu użytkownika. Gdy te informacje otrzymamy od google, zostaje odpalony passport callback function, zadeklarowany w pliku z ustawieniami passporta, gdy wybieramy Google Strategy  
+
+## Passport callback function
+Passport callback function zostanie wykonane w momencie, gdy otrzymamy z Google informacje o użytkowniku. W drugiej kolejności wykona się to, co jest podane jako callback function w path dla `/google/redirect`, czyli np. `res.send()`.
+Passport Callback Function przybiera kilka argumentów (tutaj: accessToken, refreshToken, profile, done) i może wyglądać następująco: 
+``` javascript
+passport.use(
+    new GoogleStrategy({
+        // options for google strategy
+        clientID: keys.google.clientID,
+        clientSecret: keys.google.clientSecret,
+        callbackURL: '/auth/google/redirect'
+    }, (accessToken, refreshToken, profile, done) => {
+        // passport callback function
+        console.log('passport callback function fired:');
+        console.log(profile);
+    })
+);
+```
+Powyższa Passport callback Function pokaże nam w terminalu obiekt zawierający informacje o profilu użytkownika. `done` jest funkcją. którą wywołujemy, gdy skończymy nasz callback, wtedy program wykonana to co jest w path handling (np. `res.send()`).
