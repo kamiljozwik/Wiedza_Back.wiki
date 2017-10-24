@@ -135,4 +135,52 @@ passport.use(
     })
 );
 ```
-Powyższa Passport callback Function pokaże nam w terminalu obiekt zawierający informacje o profilu użytkownika. `done` jest funkcją. którą wywołujemy, gdy skończymy nasz callback, wtedy program wykonana to co jest w path handling (np. `res.send()`).
+Powyższa Passport callback Function pokaże nam w terminalu obiekt zawierający informacje o profilu użytkownika. `done` jest funkcją. którą wywołujemy, gdy skończymy nasz callback, wtedy program wykonana to co jest w path handling (np. `res.send()`). Wywołujemy `done` np. po zapisaniu użytkownika do naszej bazy danych - np. MongoDB.
+
+## MongoDB database
+Importujemy mongoose w głównym pliku app.js. Tam robimy connect do MongoDB.
+``` javascript
+// connect to mongodb
+mongoose.connect(keys.mongodb.dbURI, () => {
+    console.log('connected to mongodb');
+});
+```
+**User Model**
+
+User Model - represents our collection in MongoDB. User model represents the collection of user records inside our database. We use user model to ret records from collection. Represents the collection of 'User' records.
+
+User Schema - describe data structure of particular record in that model.
+
+Prosty User model:
+``` javascript 
+const mongoose = require('mongoose');
+const Schema = mongoose.Schema;
+
+const userSchema = new Schema({
+    username: String,
+    googleId: String
+});
+
+const User = mongoose.model('user', userSchema);  // this 'User' model is gonna represents 'users' collection within database
+
+module.exports = User;
+```
+
+**Saving User to MongoDB**
+
+Wykonujemy to w Passport Callback Function znajdującym się w ustawieniach Passport'a. Importujemy tam poprzednio stworzony model MongoDB. Przykładowe zapisanie użytkownika do bazy danych w Passport Callback Function:
+``` javascript
+(accessToken, refreshToken, profile, done) => {
+        // passport callback function
+        new User({
+            googleId: profile.id,
+            username: profile.displayName
+        }).save().then((newUser) => {
+            console.log('new user created: ', newUser);
+        });
+    }
+```
+
+
+## Links
+* http://mlab.com - MongoDB online
