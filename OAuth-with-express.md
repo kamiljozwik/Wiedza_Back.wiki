@@ -180,7 +180,30 @@ Wykonujemy to w Passport Callback Function znajdującym się w ustawieniach Pass
         });
     }
 ```
+**Retrive Users from Database**
 
+Żeby zapobiec dublowaniu się rekordów w bazie danych za każdym razem, gdy ktoś się zaloguje, powinniśmy sprawdzać, czy użytkownik z danym GoogleID już istnieje. Jeżeli istnieje, to nie twórz nowego rekordu w MongoDB.
+
+``` javascript
+(accessToken, refreshToken, profile, done) => {
+        // check if user already exists in our own db
+        User.findOne({googleId: profile.id}).then((currentUser) => {
+            if(currentUser){
+                // already have this user
+                console.log('user is: ', currentUser);
+                // do something
+            } else {
+                // if not, create user in our db
+                new User({
+                    googleId: profile.id,
+                    username: profile.displayName
+                }).save().then((newUser) => {
+                    console.log('created new user: ', newUser);
+                    // do something
+                });
+            }
+        });
+```
 
 
 
