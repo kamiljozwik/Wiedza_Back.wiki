@@ -263,6 +263,8 @@ router.get('/google/redirect', passport.authenticate('google'), (req, res) => {
 ```
 Routes związane z profilem tworzymy w innym pliku niż authRoutes i dołączamy do aplikacji przez `app.use('/profile', profileRoutes)`. Prosty route handler dla strony profilowej - w pliku jest middleware, który sprawdza, czy jesteśmy zalogowani. Jeżeli nie, to przekierowuje nas do strony logowania:
 * https://github.com/iamshaunjp/oauth-playlist/blob/lesson-18/routes/profile-routes.js
+gg
+
 
 
 ## Links
