@@ -205,7 +205,64 @@ Wykonujemy to w Passport Callback Function znajdującym się w ustawieniach Pass
         });
 ```
 
+**Serializing/Deserializing Users**
+Pobranie części informacji o użytkowniku i umieszczenie ich w cookie. Potrzebujemy tylko jednej, charakterystycznej danej na temat naszego użytkownika - najlepiej wziąć __id stworzone przez MongoDB podczas zapisywania użytkownika w bazie danych. Funkcja `serialize user` pobierze dla nas tą informację i umieści w cookie. `deserialize` odpowiedzialna za odczyt przychodzącego cookie na serwer z przeglądarki, wyciągnięcie userID i sprawdzenie, czy jest to prawidłowy user. 
 
+Funkcja `serializeUser` umieszczona w pliku z ustawieniami passport'a:
+``` javascript
+passport.serializeUser((user, done) => {
+    done(null, user.id);  // user.id - id z MongoDB
+});
+```
+Gdy dodamy tą funkcję, w callback function musimy wywołać funkcję `done()` z parametrem user - dzięki temu wywoła nam się kolejny krok, czyli serializeUser - umieszczenie informacji o użytkowniku w pliku cookie. Jeżeli jest to użytkownik już zalogowany, wywołujemy `done(null, currentUser)` a jeżeli nowy, wtedy `done(null, newUser)`. Umieszczmy to w callback function dla passporta w miejscu, gdzie sprawdzamy czy mamy nowego czy powracającego użytkownika. 
+
+Funkcja `deserializeUser` umieszczona w pliku z ustawieniami passport'a:
+``` javascript
+passport.deserializeUser((id, done) => { // mamy tutaj 'id', a nie 'user', ponieważ z przychodzącego cookie wyciągamy tylko informację dotyczącą id użytkownika.
+    User.findById(id).then((user) => {
+        done(null, user);
+    });
+});
+});
+```
+**Cookie session**
+Do radzenia sobie z cookie session instalujemy moduł npm `cookie-session`. Importujemy to w głównym pliku aplikacji `const cookieSession = require('cookie-session')`. Dzięki temu z serwera wysyłamy id naszego użytkownika w formie zaszyfrowanej, zamiast bezpośrednio wysyłać id. Gdy cookie wraca, odszyfrowujemy za pomocą tego modułu. W pliku app.js:
+``` javascript
+// set up session cookies
+app.use(cookieSession({
+    maxAge: 24 * 60 * 60 * 1000,    // = 1 day in ms
+    keys: [keys.session.cookieKey]  // ciąg znaków podany przez nas, który szyfruje, deszyfruje id użytkownia
+}));
+```
+W tym miejscu inicjujemy `passport` oraz `cookie-session` jako middleware dla naszej aplikacji.
+``` javascript
+// initialize passport
+app.use(passport.initialize());
+app.use(passport.session());
+```
+Flow wygląda teraz tak:
+- sprawdzamy, czy użytkownik jest nowy, czy powracający - logujemy go.
+- gdy już to zrobimy i wywołamy `done(xUser)`, wywołana zostaje funkcja `serializeUser` i utworzone zostaje cookie z id użytkownika.
+- następnie dzięki `app.use(cookieSession)` ten cookie zostaje zaszyfrowany i wysłąny do przeglądarki. 
+- powracający cookie z przeglądarki jest deszyfrowane przez `cookie-session`
+- funkcja `deserializeUser` wyciąga id użytkownika i wyszukuje go w naszej bazie danych.
+
+Passport "w tle" dodaje nam możliwość otrzymania informacji na temat naszego zalogowane użytkownika w każdym request przychodzącym do naszych route handlers. Możemy teraz w callback fuction dowolnego route handlera użyć req.user - dzięki temu będziemy mieli informację o użytkowniku, który aktualnie wykonuje zapytanie do naszego serwera. 
+``` javascript
+router.get('/google/redirect', passport.authenticate('google'), (req, res) => {
+    res.send(req.user); // po zalogowaniu, zobaczymy obiekt z informacjami o użytkowniku.
+});
+```
+**Redirecting Users**
+Gdy ktoś się zaloguje, bierzemy informacje o zalogowanym użytkowniku i wysyłamy go do jego strony profilowej.
+``` javascript
+router.get('/google/redirect', passport.authenticate('google'), (req, res) => {
+    // res.send(req.user);
+    res.redirect('/profile');  // musimy stworzyć ten route handler
+});
+```
+Routes związane z profilem tworzymy w innym pliku niż authRoutes i dołączamy do aplikacji przez `app.use('/profile', profileRoutes)`. Prosty route handler dla strony profilowej - w pliku jest middleware, który sprawdza, czy jesteśmy zalogowani. Jeżeli nie, to przekierowuje nas do strony logowania:
+* https://github.com/iamshaunjp/oauth-playlist/blob/lesson-18/routes/profile-routes.js
 
 
 ## Links
